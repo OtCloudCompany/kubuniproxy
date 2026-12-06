@@ -116,3 +116,39 @@ func (t Text) Copy(w io.Writer, r io.Reader) error {
 		}
 	}
 }
+
+// encodedOriginRE matches a percent-encoded origin such as
+// "https%3A%2F%2Fhost%3A8080", as found in query strings and form bodies.
+var encodedOriginRE = regexp.MustCompile(`(?i)\b(https?)%3A%2F%2F([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*)(%3A[0-9]{1,5})?`)
+
+// Encoded rewrites both plain and percent-encoded origins in s. It is used
+// on request query strings and bodies, where URLs are often encoded.
+func (t Text) Encoded(s []byte) []byte {
+	s = t.Bytes(s)
+	var out bytes.Buffer
+	last := 0
+	for _, m := range encodedOriginRE.FindAllSubmatchIndex(s, -1) {
+		scheme := strings.ToLower(string(s[m[2]:m[3]]))
+		host := strings.ToLower(string(s[m[4]:m[5]]))
+		port := 0
+		if m[6] >= 0 {
+			p, err := strconv.Atoi(string(s[m[6]+3 : m[7]]))
+			if err != nil || p > 65535 {
+				continue
+			}
+			port = p
+		}
+		mapped, ok := t.Map(scheme, host, port)
+		if !ok {
+			continue
+		}
+		out.Write(s[last:m[0]])
+		out.WriteString(strings.NewReplacer(":", "%3A", "/", "%2F").Replace(mapped))
+		last = m[1]
+	}
+	if last == 0 {
+		return s
+	}
+	out.Write(s[last:])
+	return out.Bytes()
+}

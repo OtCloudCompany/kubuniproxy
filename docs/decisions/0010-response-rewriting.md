@@ -34,6 +34,12 @@ and fail off campus. Rewriting must not corrupt binary files, must stream
   uncompressed. Other bodies pass through untouched, in their original
   encoding. A rewritable body in an encoding the proxy cannot decode is
   passed through unmodified. Range responses (206) are not rewritten.
+- Requests are mapped the other way (amended 2026-12-06): proxy URLs in
+  the query string (plain or percent-encoded) and in small JSON, form,
+  plain-text and `text/uri-list` bodies (up to 1 MiB) are turned back into
+  publisher URLs. Apps such as DSpace send object URLs they received back to
+  the server, for example `?uri=` in authorization checks; without this
+  DSpace's admin menu stays empty.
 - Rewriting happens in a goroutine feeding a pipe; closing the response
   closes the upstream body too.
 

@@ -1,6 +1,7 @@
 package proxy
 
 import (
+	"bytes"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"html"
 	"io"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -192,6 +194,15 @@ func (e *Engine) rewrite(pr *httputil.ProxyRequest) {
 	pr.Out.URL.Host = host
 	pr.Out.Host = host
 
+	// Pages hand proxy URLs back to the publisher, for example DSpace's
+	// authorization checks (?uri=<object URL>) and text/uri-list bodies.
+	// Map them back to publisher URLs.
+	back := rewrite.Text{Map: e.reverseMapper(pr.In.Context())}
+	if q := pr.Out.URL.RawQuery; q != "" {
+		pr.Out.URL.RawQuery = string(back.Encoded([]byte(q)))
+	}
+	e.reverseBody(pr.Out, back)
+
 	for _, h := range dropRequestHeaders {
 		pr.Out.Header.Del(h)
 	}
@@ -299,6 +310,58 @@ func (e *Engine) originMapper(ctx context.Context, b publicBase) rewrite.OriginM
 		return b.url(ph, ""), true
 	}
 }
+
+// reverseMapper maps proxy origins back to publisher origins.
+func (e *Engine) reverseMapper(ctx context.Context) rewrite.OriginMapper {
+	return func(_, host string, _ int) (string, bool) {
+		if !strings.HasSuffix(host, "."+e.opts.ProxyHost) {
+			return "", false
+		}
+		o, err := e.opts.Mapper.Origin(ctx, host)
+		if err != nil {
+			return "", false
+		}
+		return o.String(), true
+	}
+}
+
+// maxReverseBody is the largest request body searched for proxy URLs.
+// Uploads are larger and pass through untouched.
+const maxReverseBody = 1 << 20
+
+// reverseBody maps proxy URLs back to publisher URLs in small JSON, form
+// and uri-list request bodies.
+func (e *Engine) reverseBody(r *http.Request, back rewrite.Text) {
+	if r.Body == nil || r.Body == http.NoBody || r.ContentLength > maxReverseBody {
+		return
+	}
+	mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	switch {
+	case mt == "text/uri-list", mt == "application/x-www-form-urlencoded", mt == "text/plain",
+		rewrite.Classify(mt) == rewrite.Plain && strings.Contains(mt, "json"):
+	default:
+		return
+	}
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxReverseBody+1))
+	if err != nil {
+		r.Body = io.NopCloser(errReader{err})
+		return
+	}
+	if len(body) > maxReverseBody { // unknown length and too big: send as is
+		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(body), r.Body))
+		return
+	}
+	_ = r.Body.Close()
+	out := back.Encoded(body)
+	r.Body = io.NopCloser(bytes.NewReader(out))
+	r.ContentLength = int64(len(out))
+	r.Header.Set("Content-Length", strconv.Itoa(len(out)))
+	r.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(out)), nil }
+}
+
+type errReader struct{ err error }
+
+func (r errReader) Read([]byte) (int, error) { return 0, r.err }
 
 // rewriteBody replaces resp.Body with a stream that rewrites publisher
 // links, for HTML, CSS, JavaScript and JSON. Other bodies, partial
