@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"crypto/rand"
 	"encoding/json"
@@ -296,5 +297,77 @@ func TestUpstreamDown(t *testing.T) {
 	rec := f.do(t, http.MethodGet, u, true, nil)
 	if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "Publisher unreachable") {
 		t.Fatalf("upstream down: %d", rec.Code)
+	}
+}
+
+func TestPageRewriting(t *testing.T) {
+	f := newFixture(t)
+	pub := "http://pub.test:" + f.port
+	page := `<html><head><script src="` + pub + `/app.js" integrity="sha384-x"></script></head>` +
+		`<body><a href="` + pub + `/next">next</a> <a href="https://elsewhere.example/">away</a> cite ` + pub + `/cite</body></html>`
+	f.upstream.Config.Handler.(*http.ServeMux).HandleFunc("/page", func(w http.ResponseWriter, r *http.Request) {
+		f.lastReq <- r.Clone(context.Background())
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.Header().Set("Link", "<"+pub+"/style.css>; rel=preload; as=style")
+		w.Header().Set("Access-Control-Allow-Origin", r.Header.Get("Origin"))
+		if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") {
+			w.Header().Set("Content-Encoding", "gzip")
+			zw := gzip.NewWriter(w)
+			_, _ = io.WriteString(zw, page)
+			_ = zw.Close()
+			return
+		}
+		_, _ = io.WriteString(w, page)
+	})
+	next := f.proxied(t, "/next").String()
+	app := f.proxied(t, "/app.js").String()
+	proxyOrigin := strings.TrimSuffix(f.proxied(t, "/").String(), "/")
+
+	for _, ae := range []string{"gzip, deflate, br", ""} {
+		rec := f.do(t, http.MethodGet, f.proxied(t, "/page"), true, map[string]string{
+			"Accept-Encoding": ae, "Origin": proxyOrigin,
+		})
+		got := (<-f.lastReq).Header.Get("Accept-Encoding")
+		if ae != "" && got != "gzip" || ae == "" && got != "identity" {
+			t.Errorf("client %q: upstream Accept-Encoding = %q", ae, got)
+		}
+		body := rec.Body.String()
+		if rec.Header().Get("Content-Encoding") != "" || rec.Header().Get("Content-Length") != "" {
+			t.Errorf("client %q: encoding/length headers kept: %v", ae, rec.Header())
+		}
+		for _, want := range []string{`href="` + next + `"`, `src="` + app + `"`, `href="https://elsewhere.example/"`, "cite " + pub + "/cite"} {
+			if !strings.Contains(body, want) {
+				t.Errorf("client %q: body lacks %q:\n%s", ae, want, body)
+			}
+		}
+		if strings.Contains(body, "integrity") {
+			t.Errorf("integrity attribute kept: %s", body)
+		}
+		if want := "<" + f.proxied(t, "/style.css").String() + ">; rel=preload; as=style"; rec.Header().Get("Link") != want {
+			t.Errorf("Link = %q, want %q", rec.Header().Get("Link"), want)
+		}
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != proxyOrigin {
+			t.Errorf("Access-Control-Allow-Origin = %q, want %q", got, proxyOrigin)
+		}
+	}
+
+	head := f.do(t, http.MethodHead, f.proxied(t, "/page"), true, nil)
+	<-f.lastReq
+	if head.Code != http.StatusOK || head.Body.Len() != 0 {
+		t.Errorf("HEAD: %d with %d body bytes", head.Code, head.Body.Len())
+	}
+}
+
+func TestJSONRewriting(t *testing.T) {
+	f := newFixture(t)
+	pub := "http://pub.test:" + f.port
+	f.upstream.Config.Handler.(*http.ServeMux).HandleFunc("/api", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/hal+json;charset=UTF-8")
+		_, _ = io.WriteString(w, `{"_links":{"self":{"href":"`+pub+`/api/items/1"}}}`)
+	})
+	rec := f.do(t, http.MethodGet, f.proxied(t, "/api"), true, nil)
+	want := `{"_links":{"self":{"href":"` + f.proxied(t, "/api/items/1").String() + `"}}}`
+	if rec.Body.String() != want {
+		t.Errorf("json = %s, want %s", rec.Body.String(), want)
 	}
 }

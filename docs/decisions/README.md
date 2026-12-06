@@ -16,3 +16,4 @@ a decision, write a new ADR that supersedes the old one and mark the old one
 | [0007](0007-wildcard-tls-acme-dns.md) | Wildcard TLS through acme-dns | Proposed |
 | [0008](0008-sessions-and-login-protection.md) | Sessions, CSRF and login protection | Accepted |
 | [0009](0009-egress-and-ssrf-protection.md) | Egress and SSRF protection | Accepted |
+| [0010](0010-response-rewriting.md) | Response rewriting | Accepted |

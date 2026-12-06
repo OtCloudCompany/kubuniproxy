@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="300; url=https://journals.example.org/article/123">
+<base href="https://journals.example.org/">
+<link rel="stylesheet" href="https://static.journals.example.org/css/site.css" integrity="sha384-abc" crossorigin="anonymous">
+<link rel="canonical" href="https://journals.example.org/article/123">
+<script src="//static.journals.example.org/js/app.js" integrity="sha384-def"></script>
+<script>
+  var api = "https://journals.example.org/api/v1/";
+  var escaped = {"self":"https:\/\/journals.example.org\/api\/item"};
+  var other = "https://www.google-analytics.com/analytics.js";
+</script>
+<script type="text/template"><a href="https://journals.example.org/tpl">left alone</a></script>
+<style>
+  body { background: url(https://static.journals.example.org/img/bg.png); }
+</style>
+</head>
+<body>
+<h1>A paper</h1>
+<p>Cite as: https://journals.example.org/article/123 (this text stays as published)</p>
+<a href="https://journals.example.org/article/123/pdf">PDF</a>
+<a href="HTTPS://Journals.Example.org:443/upper">Upper case</a>
+<a href="https://elsewhere.example/page">Not a library resource</a>
+<a href="/relative/link">Relative</a>
+<img srcset="https://static.journals.example.org/a.png 1x, https://static.journals.example.org/b.png 2x" alt="fig">
+<div style="background-image:url('https://static.journals.example.org/c.png')" onclick="location.href='https://journals.example.org/x'">box</div>
+<form action="https://journals.example.org/search?q=a&amp;b=c" method="get"><input name="q"></form>
+<textarea>https://journals.example.org/in-textarea</textarea>
+<svg viewBox="0 0 10 10"><use href="https://journals.example.org/sprite.svg#icon"/></svg>
+</body>
+</html>

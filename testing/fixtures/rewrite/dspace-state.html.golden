@@ -1,0 +1,3 @@
+<!DOCTYPE html><html lang="en"><head><base href="/"><title>KaruSpace</title>
+<script id="dspace-angular-state" type="application/json">{"APP_CONFIG_STATE":{"rest":{"ssl":true,"host":"karuspace.karu.ac.ke","port":443,"nameSpace":"/server","baseUrl":"https://karuspace-karu-ac-ke.proxy.example/server"},"ui":{"baseUrl":"https://karuspace-karu-ac-ke.proxy.example"}},"links":{"self":"https:\/\/karuspace-karu-ac-ke.proxy.example\/server\/api"}}</script>
+</head><body><ds-app></ds-app><script src="main.js" type="module"></script></body></html>
