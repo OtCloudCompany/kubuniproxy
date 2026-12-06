@@ -1,12 +1,14 @@
 # Local development config: plain HTTP on localhost, database in the
 # current directory. Not for servers.
 #   kubuniproxy migrate -config deploy/config.dev.yaml
-#   kubuniproxy user add -config deploy/config.dev.yaml -role super_admin admin
+#   kubuniproxy user -config deploy/config.dev.yaml add -role super_admin admin
 #   kubuniproxy serve -config deploy/config.dev.yaml
-# Then open http://localhost:8080/login
+# Then open http://kubuni.localhost:8080/login in Chrome, Edge or Firefox.
+# Browsers send every *.localhost name to this computer, so proxied sites
+# such as arxiv-org.kubuni.localhost work without any DNS setup.
 
 proxy:
-  host: localhost
+  host: kubuni.localhost
 
 listen:
   http: "127.0.0.1:8080"

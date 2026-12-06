@@ -15,6 +15,10 @@ import (
 	"github.com/OtCloudCompany/kubuniproxy/internal/auth"
 )
 
+// CookieName is the browser cookie that carries the session id. It is
+// scoped to the proxy domain so proxied hosts receive it.
+const CookieName = "kp_session"
+
 // Session is one logged-in user's session. Fields other than LastSeen are
 // fixed at creation.
 type Session struct {
