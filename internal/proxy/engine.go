@@ -176,9 +176,10 @@ func state(ctx context.Context) *reqState {
 }
 
 // headers that would leak the user's identity or the proxy's internals to
-// publishers.
+// publishers. Authorization is forwarded: the proxy never sets it, so it
+// only carries what the publisher's own scripts send (DSpace's login token).
 var dropRequestHeaders = []string{"Cookie", "Forwarded", "Via", "X-Real-Ip", "X-Forwarded-For",
-	"X-Forwarded-Host", "X-Forwarded-Proto", "Authorization", "Proxy-Authorization"}
+	"X-Forwarded-Host", "X-Forwarded-Proto", "Proxy-Authorization"}
 
 func (e *Engine) rewrite(pr *httputil.ProxyRequest) {
 	st := state(pr.In.Context())

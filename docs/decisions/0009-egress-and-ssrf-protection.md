@@ -27,9 +27,11 @@ goes through one egress interface.
   which passes the whitelist and egress checks again.
 - The environment's HTTP proxy settings are ignored, so they cannot route
   around the checks.
-- Requests to publishers drop the browser's cookies, `Authorization` and
-  all forwarding headers (the publisher must see only the institution's
-  address). `Referer` and `Origin` are mapped back to publisher URLs, or
+- Requests to publishers drop the browser's cookies, `Proxy-Authorization`
+  and all forwarding headers (the publisher must see only the institution's
+  address). `Authorization` is forwarded (amended 2026-12-06): the proxy
+  never sets it, and publisher apps such as DSpace 7 send their login token
+  in it, so dropping it broke KaruSpace login. `Referer` and `Origin` are mapped back to publisher URLs, or
   dropped when they point elsewhere.
 
 ## Consequences
