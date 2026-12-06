@@ -1,0 +1,53 @@
+# KubuniProxy example configuration.
+# Copy to /etc/kubuniproxy/config.yaml and adjust. Check it with:
+#   kubuniproxy check-config -config /etc/kubuniproxy/config.yaml
+
+proxy:
+  # The proxy's own hostname. Publisher hosts are served as labels directly
+  # under it, so DNS needs both this name and *.<this name>.
+  host: proxy.library.example.ac.ke
+
+listen:
+  http: ":80"    # redirects to https
+  https: ":443"
+
+tls:
+  # A certificate covering proxy.host and *.proxy.host (PEM).
+  cert_file: /etc/kubuniproxy/tls/fullchain.pem
+  key_file: /etc/kubuniproxy/tls/privkey.pem
+
+database:
+  path: /var/lib/kubuniproxy/kubuniproxy.db
+
+session:
+  idle_timeout: 2h
+  absolute_timeout: 12h
+
+log:
+  level: info
+
+branding:
+  institution_name: Example University Library
+
+# Whitelisted resources. Only these hosts are proxied; everything else is
+# refused. The Phase 0 open-access test set:
+resources:
+  - name: arXiv
+    url: https://arxiv.org/
+    domains: [arxiv.org]
+
+  - name: PLOS ONE
+    url: https://journals.plos.org/plosone/
+    domains: [plos.org]
+
+  - name: DOAJ
+    url: https://doaj.org/
+    domains: [doaj.org]
+
+  - name: AJOL
+    url: https://www.ajol.info/
+    domains: [ajol.info]
+
+  - name: KaruSpace
+    url: https://karuspace.karu.ac.ke/
+    hosts: [karuspace.karu.ac.ke]

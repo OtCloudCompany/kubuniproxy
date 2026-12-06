@@ -23,6 +23,18 @@ make build   # static binary in bin/kubuniproxy
 ./bin/kubuniproxy serve -listen 127.0.0.1:8080
 ```
 
+## Configuration
+
+KubuniProxy reads a YAML file, by default `/etc/kubuniproxy/config.yaml`
+(override with `-config` or `KUBUNIPROXY_CONFIG`). Start from
+[deploy/config.example.yaml](deploy/config.example.yaml).
+
+```sh
+kubuniproxy check-config -config config.yaml   # validate, listing every problem
+kubuniproxy migrate -config config.yaml         # create or upgrade the database
+kubuniproxy migrate -config config.yaml status  # show applied migrations
+```
+
 ## Repository layout
 
 | Path | Contents |
