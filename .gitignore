@@ -1,0 +1,22 @@
+# Build output
+/bin/
+/dist/
+coverage.out
+
+# Local config, data and secrets
+/config.yaml
+*.db
+*.db-*
+*.pem
+*.key
+.env
+
+# Product documents kept outside the repo
+*.docx
+
+# Editors and OS
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
