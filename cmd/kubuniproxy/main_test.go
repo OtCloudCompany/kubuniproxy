@@ -243,6 +243,11 @@ func TestRedirectToHTTPS(t *testing.T) {
 	if rec.Code != http.StatusNotFound {
 		t.Fatalf("foreign host: %d, want 404", rec.Code)
 	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/healthz", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("healthz on the redirect port: %d, want 200", rec.Code)
+	}
 	h = redirectToHTTPS("proxy.example.ac.ke", ":8443")
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://proxy.example.ac.ke:8080/", nil))
