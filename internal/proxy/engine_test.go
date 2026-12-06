@@ -231,8 +231,8 @@ func TestCookiesStayOnServer(t *testing.T) {
 		t.Fatalf("echo status %d", rec.Code)
 	}
 	r := <-f.lastReq
-	if got := r.Header.Get("Cookie"); got != "pubsess=secret-123" {
-		t.Errorf("publisher got Cookie %q, want only its own cookie", got)
+	if got := r.Header.Get("Cookie"); got != "pubsess=secret-123; other=1" {
+		t.Errorf("publisher got Cookie %q, want its jar cookie and the script-set one", got)
 	}
 	if strings.Contains(r.Header.Get("Cookie"), f.sess.ID) {
 		t.Error("session id leaked to publisher")

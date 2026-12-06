@@ -27,7 +27,12 @@ goes through one egress interface.
   which passes the whitelist and egress checks again.
 - The environment's HTTP proxy settings are ignored, so they cannot route
   around the checks.
-- Requests to publishers drop the browser's cookies, `Proxy-Authorization`
+- Cookies a publisher sets with `Set-Cookie` stay in the user's server-side
+  jar. Cookies its scripts set in the browser on the proxied host (such as
+  the AWS WAF `aws-waf-token`) are passed on (amended 2026-12-06), except
+  the proxy's own `kp_session`; the jar wins on a name clash. Without this,
+  bot checks that set their token from JavaScript loop forever.
+- Requests to publishers drop `Proxy-Authorization`
   and all forwarding headers (the publisher must see only the institution's
   address). `Authorization` is forwarded (amended 2026-12-06): the proxy
   never sets it, and publisher apps such as DSpace 7 send their login token

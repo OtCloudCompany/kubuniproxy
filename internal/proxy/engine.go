@@ -213,8 +213,21 @@ func (e *Engine) rewrite(pr *httputil.ProxyRequest) {
 	} else {
 		pr.Out.Header.Set("Accept-Encoding", "identity")
 	}
-	for _, c := range st.session.Jar.Cookies(pr.Out.URL) {
+	// Cookies the publisher set with Set-Cookie live in the session's jar.
+	// Cookies its scripts set in the browser (bot-check tokens such as
+	// aws-waf-token, consent and preferences) arrive from the browser and
+	// are passed on, except the proxy's own session cookie. The jar wins on
+	// a name clash.
+	jar := st.session.Jar.Cookies(pr.Out.URL)
+	inJar := make(map[string]bool, len(jar))
+	for _, c := range jar {
+		inJar[c.Name] = true
 		pr.Out.AddCookie(c)
+	}
+	for _, c := range pr.In.Cookies() {
+		if c.Name != session.CookieName && !inJar[c.Name] {
+			pr.Out.AddCookie(c) // a request cookie: name and value only
+		}
 	}
 	for _, h := range []string{"Referer", "Origin"} {
 		if v := pr.Out.Header.Get(h); v != "" {
@@ -280,7 +293,7 @@ func (e *Engine) modifyResponse(resp *http.Response) error {
 		}
 	}
 	opts := rewrite.HTMLOptions{}
-	if wantsShim(resp.Request) {
+	if wantsShim(resp.Request) && !botCheck(resp) {
 		opts.HeadInject = e.shimTag(st.public)
 	}
 	e.rewriteBody(resp, t, opts)

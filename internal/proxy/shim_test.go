@@ -180,3 +180,26 @@ func TestShimInBrowser(t *testing.T) {
 		t.Errorf("publisher saw %d requests, want 4: %v", len(paths), paths)
 	}
 }
+
+func TestNoShimOnBotChallenge(t *testing.T) {
+	f := newFixture(t)
+	f.upstream.Config.Handler.(*http.ServeMux).HandleFunc("/challenge", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		w.Header().Set("Cf-Mitigated", "challenge")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = io.WriteString(w, `<html><head><title>Just a moment</title></head><body></body></html>`)
+	})
+	rec := f.do(t, http.MethodGet, f.proxied(t, "/challenge"), true, map[string]string{"Sec-Fetch-Dest": "document"})
+	if strings.Contains(rec.Body.String(), ShimPath) {
+		t.Errorf("challenge page got the shim:\n%s", rec.Body.String())
+	}
+}
+
+func TestJarCookieWinsOverBrowserCookie(t *testing.T) {
+	f := newFixture(t)
+	f.do(t, http.MethodGet, f.proxied(t, "/login-cookie"), true, nil) // jar: pubsess=secret-123
+	f.do(t, http.MethodGet, f.proxied(t, "/echo"), true, map[string]string{"Cookie": "pubsess=forged; aws-waf-token=tok"})
+	if got := (<-f.lastReq).Header.Get("Cookie"); got != "pubsess=secret-123; aws-waf-token=tok" {
+		t.Errorf("Cookie = %q", got)
+	}
+}
