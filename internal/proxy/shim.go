@@ -61,3 +61,10 @@ func wantsShim(r *http.Request) bool {
 	}
 	return false
 }
+
+// botCheck reports whether a response is a bot-protection challenge
+// (Cloudflare, AWS WAF). Their scripts look for modified browser functions,
+// so these pages get no shim.
+func botCheck(resp *http.Response) bool {
+	return resp.Header.Get("Cf-Mitigated") != "" || resp.Header.Get("X-Amzn-Waf-Action") != ""
+}
