@@ -174,3 +174,18 @@ func TestGzipFixtureRoundTrip(t *testing.T) {
 		t.Errorf("got %q", out.String())
 	}
 }
+
+func TestEncoded(t *testing.T) {
+	cases := []struct{ in, want string }{
+		{"uri=https%3A%2F%2Fjournals.example.org%2Fapi%2Fsites%2F1&feature=x",
+			"uri=https%3A%2F%2Fjournals-example-org.proxy.example%2Fapi%2Fsites%2F1&feature=x"},
+		{"uri=HTTPS%3a%2f%2fjournals.example.org%3A8443%2Fx", "uri=https%3A%2F%2Fkpx---alias.proxy.example%2Fx"},
+		{"https://journals.example.org/a\nhttps://elsewhere.example/b", "https://journals-example-org.proxy.example/a\nhttps://elsewhere.example/b"},
+		{"q=https%3A%2F%2Felsewhere.example%2F", "q=https%3A%2F%2Felsewhere.example%2F"},
+	}
+	for _, c := range cases {
+		if got := string(tm.Encoded([]byte(c.in))); got != c.want {
+			t.Errorf("Encoded(%q) = %q, want %q", c.in, got, c.want)
+		}
+	}
+}

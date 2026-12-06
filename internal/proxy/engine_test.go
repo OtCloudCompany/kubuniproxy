@@ -379,3 +379,46 @@ func TestJSONRewriting(t *testing.T) {
 		t.Errorf("json = %s, want %s", rec.Body.String(), want)
 	}
 }
+
+// TestProxyURLsMappedBack checks that proxy URLs a page sends back (DSpace
+// authorization checks pass object URLs in ?uri=, and links objects with
+// text/uri-list bodies) reach the publisher as publisher URLs.
+func TestProxyURLsMappedBack(t *testing.T) {
+	f := newFixture(t)
+	type got struct{ query, body string }
+	seen := make(chan got, 4)
+	f.upstream.Config.Handler.(*http.ServeMux).HandleFunc("/authz", func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		seen <- got{r.URL.RawQuery, string(b)}
+	})
+	objProxy := f.proxied(t, "/api/core/sites/1").String()
+	objPub := "http://pub.test:" + f.port + "/api/core/sites/1"
+
+	u := f.proxied(t, "/authz")
+	u.RawQuery = "uri=" + url.QueryEscape(objProxy) + "&feature=administratorOf"
+	f.do(t, http.MethodGet, u, true, nil)
+	if g := <-seen; g.query != "uri="+url.QueryEscape(objPub)+"&feature=administratorOf" {
+		t.Errorf("query = %q, want the publisher URL", g.query)
+	}
+
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodPost, f.proxied(t, "/authz").String(),
+		strings.NewReader(objProxy+"\n"+"https://elsewhere.example/x\n"))
+	req.Host = f.proxied(t, "/authz").Host
+	req.Header.Set("Content-Type", "text/uri-list")
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: f.sess.ID})
+	f.engine.ServeHTTP(httptest.NewRecorder(), req)
+	if g := <-seen; g.body != objPub+"\nhttps://elsewhere.example/x\n" {
+		t.Errorf("uri-list body = %q", g.body)
+	}
+
+	// Binary uploads are not touched.
+	req = httptest.NewRequestWithContext(context.Background(), http.MethodPost, f.proxied(t, "/authz").String(),
+		strings.NewReader(objProxy))
+	req.Host = f.proxied(t, "/authz").Host
+	req.Header.Set("Content-Type", "application/octet-stream")
+	req.AddCookie(&http.Cookie{Name: session.CookieName, Value: f.sess.ID})
+	f.engine.ServeHTTP(httptest.NewRecorder(), req)
+	if g := <-seen; g.body != objProxy {
+		t.Errorf("binary body changed: %q", g.body)
+	}
+}
