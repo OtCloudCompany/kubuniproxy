@@ -2,6 +2,7 @@ package proxy
 
 import (
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/OtCloudCompany/kubuniproxy/internal/config"
@@ -46,4 +47,19 @@ func (w *Whitelist) SchemeFor(host string) string {
 		return s
 	}
 	return "https"
+}
+
+// Rules returns the exact hosts, parent domains and http-only hosts, for
+// the browser shim, which maps URLs the same way the server does.
+func (w *Whitelist) Rules() (hosts, domains, httpHosts []string) {
+	hosts, domains, httpHosts = []string{}, []string{}, []string{}
+	for _, r := range w.resources {
+		hosts = append(hosts, r.Hosts...)
+		domains = append(domains, r.Domains...)
+	}
+	for h := range w.schemes {
+		httpHosts = append(httpHosts, h)
+	}
+	slices.Sort(httpHosts)
+	return hosts, domains, httpHosts
 }
