@@ -1,4 +1,4 @@
-// Package rewrite rewrites proxied responses (HTML, CSS, JavaScript and headers
-// such as Location, Refresh and Set-Cookie) so users stay on the proxy domain.
-// Binary content such as PDFs is streamed untouched.
+// Package rewrite rewrites proxied responses (HTML, CSS, JavaScript, JSON
+// and header values) so links to publisher hosts point at the proxy. Binary
+// content such as PDFs is not rewritten. See docs/decisions/0010.
 package rewrite

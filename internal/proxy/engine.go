@@ -1,10 +1,12 @@
 package proxy
 
 import (
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
 	"html"
+	"io"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,6 +16,7 @@ import (
 	"strings"
 
 	"github.com/OtCloudCompany/kubuniproxy/internal/proxy/hostmap"
+	"github.com/OtCloudCompany/kubuniproxy/internal/rewrite"
 	"github.com/OtCloudCompany/kubuniproxy/internal/session"
 )
 
@@ -187,6 +190,13 @@ func (e *Engine) rewrite(pr *httputil.ProxyRequest) {
 	for _, h := range dropRequestHeaders {
 		pr.Out.Header.Del(h)
 	}
+	// Only ask for encodings the proxy can decode for rewriting, and only
+	// when the browser accepts them too (non-rewritable bodies pass through).
+	if acceptsGzip(pr.In.Header.Values("Accept-Encoding")) {
+		pr.Out.Header.Set("Accept-Encoding", "gzip")
+	} else {
+		pr.Out.Header.Set("Accept-Encoding", "identity")
+	}
 	for _, c := range st.session.Jar.Cookies(pr.Out.URL) {
 		pr.Out.AddCookie(c)
 	}
@@ -219,7 +229,8 @@ func (e *Engine) toOriginURL(ctx context.Context, raw string) (string, bool) {
 }
 
 // response headers that would break or be misapplied on the proxy host.
-// Content-Security-Policy is dropped until rewriting supports it (step 6).
+// Content-Security-Policy is dropped because rewritten pages load from
+// proxy hosts the publisher's policy does not name.
 var dropResponseHeaders = []string{"Set-Cookie", "Strict-Transport-Security", "Public-Key-Pins",
 	"Alt-Svc", "Content-Security-Policy", "Content-Security-Policy-Report-Only", "Report-To", "Nel"}
 
@@ -240,6 +251,19 @@ func (e *Engine) modifyResponse(resp *http.Response) error {
 	if v := resp.Header.Get("Refresh"); v != "" {
 		resp.Header.Set("Refresh", e.rewriteRefresh(ctx, st.public, resp.Request.URL, v))
 	}
+	t := rewrite.Text{Map: e.originMapper(ctx, st.public)}
+	// Origin was mapped back to the publisher on the way in, so a CORS
+	// answer naming it must name the proxy origin on the way out.
+	if v := resp.Header.Get("Access-Control-Allow-Origin"); v != "" && v != "*" {
+		resp.Header.Set("Access-Control-Allow-Origin", t.String(v))
+	}
+	if vs := resp.Header.Values("Link"); len(vs) > 0 {
+		resp.Header.Del("Link")
+		for _, v := range vs {
+			resp.Header.Add("Link", t.String(v))
+		}
+	}
+	e.rewriteBody(resp, t)
 	e.opts.Logger.Info("proxy",
 		"user", st.session.User.ID,
 		"method", resp.Request.Method,
@@ -250,6 +274,104 @@ func (e *Engine) modifyResponse(resp *http.Response) error {
 		"length", resp.ContentLength,
 	)
 	return nil
+}
+
+// originMapper maps whitelisted publisher origins found in pages to their
+// proxy origins.
+func (e *Engine) originMapper(ctx context.Context, b publicBase) rewrite.OriginMapper {
+	return func(scheme, host string, port int) (string, bool) {
+		if !e.opts.Whitelist.Allows(host) || e.isProxyDomain(host) {
+			return "", false
+		}
+		ph, err := e.opts.Mapper.ProxyHost(ctx, hostmap.Origin{Scheme: scheme, Host: host, Port: port})
+		if err != nil {
+			return "", false
+		}
+		return b.url(ph, ""), true
+	}
+}
+
+// rewriteBody replaces resp.Body with a stream that rewrites publisher
+// links, for HTML, CSS, JavaScript and JSON. Other bodies, partial
+// content and bodies in encodings the proxy cannot decode pass through.
+func (e *Engine) rewriteBody(resp *http.Response, t rewrite.Text) {
+	kind := rewrite.Classify(resp.Header.Get("Content-Type"))
+	if kind == rewrite.None || resp.Request.Method == http.MethodHead ||
+		resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusNotModified ||
+		resp.StatusCode == http.StatusPartialContent {
+		return
+	}
+	enc := strings.ToLower(strings.TrimSpace(resp.Header.Get("Content-Encoding")))
+	gz := false
+	switch enc {
+	case "", "identity":
+	case "gzip", "x-gzip":
+		gz = true
+	default:
+		return // e.g. br, which we never ask for
+	}
+
+	upstream := resp.Body
+	pr, pw := io.Pipe()
+	go func() {
+		defer upstream.Close()
+		var src io.Reader = upstream
+		if gz {
+			zr, err := gzip.NewReader(upstream)
+			if err != nil {
+				if errors.Is(err, io.EOF) { // empty body
+					_ = pw.Close()
+					return
+				}
+				pw.CloseWithError(err)
+				return
+			}
+			defer zr.Close()
+			src = zr
+		}
+		var err error
+		if kind == rewrite.Markup {
+			err = rewrite.HTML(pw, src, t, rewrite.HTMLOptions{})
+		} else {
+			err = t.Copy(pw, src)
+		}
+		pw.CloseWithError(err)
+	}()
+	resp.Body = &pipeBody{PipeReader: pr, upstream: upstream}
+	resp.ContentLength = -1
+	for _, h := range []string{"Content-Length", "Content-Encoding", "Content-Md5", "Accept-Ranges"} {
+		resp.Header.Del(h)
+	}
+}
+
+// pipeBody closes the upstream body too, so a browser that goes away
+// stops the rewriting goroutine.
+type pipeBody struct {
+	*io.PipeReader
+	upstream io.Closer
+}
+
+func (b *pipeBody) Close() error {
+	_ = b.upstream.Close()
+	return b.PipeReader.Close()
+}
+
+// acceptsGzip reports whether Accept-Encoding values allow gzip.
+func acceptsGzip(values []string) bool {
+	for _, v := range values {
+		for _, part := range strings.Split(v, ",") {
+			name, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+			if !strings.EqualFold(strings.TrimSpace(name), "gzip") && strings.TrimSpace(name) != "*" {
+				continue
+			}
+			q := strings.ReplaceAll(strings.ToLower(params), " ", "")
+			if q == "q=0" || q == "q=0.0" || q == "q=0.00" || q == "q=0.000" {
+				continue
+			}
+			return true
+		}
+	}
+	return false
 }
 
 // rewriteRef resolves ref against base and maps it to the proxy when the

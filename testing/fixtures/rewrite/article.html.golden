@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="refresh" content="300; url=https://journals-example-org.proxy.example/article/123">
+<base href="https://journals-example-org.proxy.example/">
+<link rel="stylesheet" href="https://static-journals-example-org.proxy.example/css/site.css" crossorigin="anonymous">
+<link rel="canonical" href="https://journals-example-org.proxy.example/article/123">
+<script src="https://static-journals-example-org.proxy.example/js/app.js"></script>
+<script>
+  var api = "https://journals-example-org.proxy.example/api/v1/";
+  var escaped = {"self":"https:\/\/journals-example-org.proxy.example\/api\/item"};
+  var other = "https://www.google-analytics.com/analytics.js";
+</script>
+<script type="text/template"><a href="https://journals.example.org/tpl">left alone</a></script>
+<style>
+  body { background: url(https://static-journals-example-org.proxy.example/img/bg.png); }
+</style>
+</head>
+<body>
+<h1>A paper</h1>
+<p>Cite as: https://journals.example.org/article/123 (this text stays as published)</p>
+<a href="https://journals-example-org.proxy.example/article/123/pdf">PDF</a>
+<a href="https://journals-example-org.proxy.example/upper">Upper case</a>
+<a href="https://elsewhere.example/page">Not a library resource</a>
+<a href="/relative/link">Relative</a>
+<img srcset="https://static-journals-example-org.proxy.example/a.png 1x, https://static-journals-example-org.proxy.example/b.png 2x" alt="fig">
+<div style="background-image:url(&#39;https://static-journals-example-org.proxy.example/c.png&#39;)" onclick="location.href=&#39;https://journals-example-org.proxy.example/x&#39;">box</div>
+<form action="https://journals-example-org.proxy.example/search?q=a&amp;b=c" method="get"><input name="q"></form>
+<textarea>https://journals.example.org/in-textarea</textarea>
+<svg viewBox="0 0 10 10"><use href="https://journals-example-org.proxy.example/sprite.svg#icon"/></svg>
+</body>
+</html>
