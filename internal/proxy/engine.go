@@ -134,6 +134,10 @@ func (e *Engine) isProxyDomain(host string) bool {
 
 // ServeHTTP handles a request for a proxied host.
 func (e *Engine) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path == ShimPath && strings.EqualFold(stripPort(r.Host), e.opts.ProxyHost) {
+		e.serveShim(w, r)
+		return
+	}
 	origin, err := e.opts.Mapper.Origin(r.Context(), r.Host)
 	if err != nil {
 		e.page(w, http.StatusNotFound, "Resource not configured",
@@ -263,7 +267,11 @@ func (e *Engine) modifyResponse(resp *http.Response) error {
 			resp.Header.Add("Link", t.String(v))
 		}
 	}
-	e.rewriteBody(resp, t)
+	opts := rewrite.HTMLOptions{}
+	if wantsShim(resp.Request) {
+		opts.HeadInject = e.shimTag(st.public)
+	}
+	e.rewriteBody(resp, t, opts)
 	e.opts.Logger.Info("proxy",
 		"user", st.session.User.ID,
 		"method", resp.Request.Method,
@@ -294,7 +302,7 @@ func (e *Engine) originMapper(ctx context.Context, b publicBase) rewrite.OriginM
 // rewriteBody replaces resp.Body with a stream that rewrites publisher
 // links, for HTML, CSS, JavaScript and JSON. Other bodies, partial
 // content and bodies in encodings the proxy cannot decode pass through.
-func (e *Engine) rewriteBody(resp *http.Response, t rewrite.Text) {
+func (e *Engine) rewriteBody(resp *http.Response, t rewrite.Text, opts rewrite.HTMLOptions) {
 	kind := rewrite.Classify(resp.Header.Get("Content-Type"))
 	if kind == rewrite.None || resp.Request.Method == http.MethodHead ||
 		resp.StatusCode == http.StatusNoContent || resp.StatusCode == http.StatusNotModified ||
@@ -331,7 +339,7 @@ func (e *Engine) rewriteBody(resp *http.Response, t rewrite.Text) {
 		}
 		var err error
 		if kind == rewrite.Markup {
-			err = rewrite.HTML(pw, src, t, rewrite.HTMLOptions{})
+			err = rewrite.HTML(pw, src, t, opts)
 		} else {
 			err = t.Copy(pw, src)
 		}
@@ -428,4 +436,11 @@ func (e *Engine) page(w http.ResponseWriter, status int, title, msg string) {
 		`<style>body{font-family:system-ui,sans-serif;max-width:32rem;margin:3rem auto;padding:0 1rem;line-height:1.5}</style>`+
 		`</head><body><h1>%s</h1><p>%s</p></body></html>`,
 		html.EscapeString(title), html.EscapeString(title), html.EscapeString(msg))
+}
+
+func stripPort(hostport string) string {
+	if h, _, err := net.SplitHostPort(hostport); err == nil {
+		return h
+	}
+	return hostport
 }

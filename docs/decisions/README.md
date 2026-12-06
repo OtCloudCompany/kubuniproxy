@@ -17,3 +17,4 @@ a decision, write a new ADR that supersedes the old one and mark the old one
 | [0008](0008-sessions-and-login-protection.md) | Sessions, CSRF and login protection | Accepted |
 | [0009](0009-egress-and-ssrf-protection.md) | Egress and SSRF protection | Accepted |
 | [0010](0010-response-rewriting.md) | Response rewriting | Accepted |
+| [0011](0011-browser-shim.md) | Browser shim for URLs built at run time | Accepted |

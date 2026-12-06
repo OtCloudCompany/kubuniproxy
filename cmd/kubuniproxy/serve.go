@@ -196,6 +196,10 @@ func newRootHandler(proxyHost string, portalHandler, engine http.Handler) http.H
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h
 		}
+		if host == proxyHost && r.URL.Path == proxy.ShimPath {
+			engine.ServeHTTP(w, r) // the browser shim served to proxied pages
+			return
+		}
 		if host == proxyHost {
 			portalHandler.ServeHTTP(w, r)
 			return

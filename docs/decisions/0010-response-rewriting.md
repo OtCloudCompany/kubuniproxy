@@ -41,7 +41,7 @@ and fail off campus. Rewriting must not corrupt binary files, must stream
 
 - Single-page applications that build URLs from parts (a bare hostname plus
   a path) or call `fetch` with absolute URLs computed at run time still
-  escape the proxy. Step 7 adds a client-side shim for these (KaruSpace).
+  escape the proxy. ADR 0011 adds a browser shim for these (KaruSpace).
 - Rewritten responses are sent uncompressed. Compressing towards the
   browser can be added later if bandwidth matters.
 - Fixtures in `testing/fixtures/rewrite` are golden tests: after changing
