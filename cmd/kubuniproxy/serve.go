@@ -17,6 +17,8 @@ import (
 	"github.com/OtCloudCompany/kubuniproxy/internal/auth"
 	"github.com/OtCloudCompany/kubuniproxy/internal/config"
 	"github.com/OtCloudCompany/kubuniproxy/internal/portal"
+	"github.com/OtCloudCompany/kubuniproxy/internal/proxy"
+	"github.com/OtCloudCompany/kubuniproxy/internal/proxy/hostmap"
 	"github.com/OtCloudCompany/kubuniproxy/internal/session"
 	"github.com/OtCloudCompany/kubuniproxy/internal/store"
 	"github.com/OtCloudCompany/kubuniproxy/internal/version"
@@ -79,6 +81,22 @@ func runServe(ctx context.Context, args []string, io streams) int {
 		}
 	}()
 
+	whitelist := proxy.NewWhitelist(cfg.Resources)
+	mapper, err := hostmap.New(cfg.Proxy.Host, db.Aliases(), hostmap.WithSchemeFor(whitelist.SchemeFor))
+	if err != nil {
+		logger.Error("hostname mapper", "err", err)
+		return exitError
+	}
+	engine := proxy.NewEngine(proxy.Options{
+		ProxyHost: cfg.Proxy.Host,
+		Secure:    httpsAddr != "",
+		Mapper:    mapper,
+		Whitelist: whitelist,
+		Sessions:  sessions,
+		Egress:    proxy.NewEgress(proxy.EgressOptions{}),
+		Logger:    logger,
+	})
+
 	p := portal.New(portal.Options{
 		ProxyHost:   cookieDomain(cfg.Proxy.Host),
 		Institution: cfg.Branding.InstitutionName,
@@ -87,9 +105,10 @@ func runServe(ctx context.Context, args []string, io streams) int {
 		Sessions:    sessions,
 		Limiter:     limiter,
 		Resources:   cfg.Resources,
+		Resolve:     engine.ProxyURL,
 		Logger:      logger,
 	})
-	handler := newRootHandler(cfg.Proxy.Host, p)
+	handler := newRootHandler(cfg.Proxy.Host, p, engine)
 
 	var servers []*http.Server
 	errc := make(chan error, 2)
@@ -164,8 +183,9 @@ func cookieDomain(host string) string {
 }
 
 // newRootHandler serves the health check on every host, the portal on the
-// proxy host, and (until the proxy engine lands) a 404 elsewhere.
-func newRootHandler(proxyHost string, portalHandler http.Handler) http.Handler {
+// proxy host, the proxy engine on hosts under the proxy domain, and a 404
+// for anything else.
+func newRootHandler(proxyHost string, portalHandler, engine http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/healthz" && r.Method == http.MethodGet {
 			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
@@ -178,6 +198,10 @@ func newRootHandler(proxyHost string, portalHandler http.Handler) http.Handler {
 		}
 		if host == proxyHost {
 			portalHandler.ServeHTTP(w, r)
+			return
+		}
+		if strings.HasSuffix(host, "."+proxyHost) {
+			engine.ServeHTTP(w, r)
 			return
 		}
 		http.Error(w, "This address is not served by this proxy.", http.StatusNotFound)

@@ -26,9 +26,9 @@ To try it locally with the development config (plain HTTP on localhost):
 
 ```sh
 go run ./cmd/kubuniproxy migrate -config deploy/config.dev.yaml
-go run ./cmd/kubuniproxy user add -config deploy/config.dev.yaml -role super_admin admin
+go run ./cmd/kubuniproxy user -config deploy/config.dev.yaml add -role super_admin admin
 go run ./cmd/kubuniproxy serve -config deploy/config.dev.yaml
-# open http://localhost:8080/login
+# open http://kubuni.localhost:8080/login in Chrome, Edge or Firefox
 ```
 
 ## Configuration

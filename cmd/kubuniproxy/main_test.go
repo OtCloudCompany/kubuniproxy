@@ -203,7 +203,9 @@ func TestServeEndToEnd(t *testing.T) {
 	}{
 		{"proxy.example.ac.ke", "/login", http.StatusOK, "Log in"},
 		{"proxy.example.ac.ke:8080", "/", http.StatusSeeOther, ""},
-		{"www-jstor-org.proxy.example.ac.ke", "/", http.StatusNotFound, "not served"},
+		{"www-jstor-org.proxy.example.ac.ke", "/", http.StatusForbidden, "does not provide access to www.jstor.org"},
+		{"arxiv-org.proxy.example.ac.ke", "/abs/1", http.StatusSeeOther, ""},
+		{"other.example.org", "/", http.StatusNotFound, "not served"},
 	}
 	for _, c := range checks {
 		resp, err := get(c.host, c.path)

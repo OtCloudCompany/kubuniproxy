@@ -33,14 +33,14 @@ var pages = func() map[string]*template.Template {
 
 // Cookie names.
 const (
-	SessionCookie = "kp_session"
+	SessionCookie = session.CookieName
 	csrfCookie    = "kp_csrf"
 )
 
 // ResolveTarget turns a requested start URL (from ?url= or ?qurl=) into
 // the URL to redirect to after login. It returns an error for targets that
 // are not allowed.
-type ResolveTarget func(ctx context.Context, target string) (string, error)
+type ResolveTarget func(r *http.Request, target string) (string, error)
 
 // Options configure the portal.
 type Options struct {
@@ -161,7 +161,7 @@ func decodeIfEncoded(v string) string {
 
 func (p *Portal) redirectAfterLogin(w http.ResponseWriter, r *http.Request, target string) {
 	if target != "" && p.opts.Resolve != nil {
-		dest, err := p.opts.Resolve(r.Context(), target)
+		dest, err := p.opts.Resolve(r, target)
 		if err == nil {
 			http.Redirect(w, r, dest, http.StatusSeeOther)
 			return

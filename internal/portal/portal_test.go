@@ -240,7 +240,7 @@ func TestNewLoginReplacesOldSession(t *testing.T) {
 }
 
 func TestTargetRedirect(t *testing.T) {
-	resolve := func(_ context.Context, target string) (string, error) {
+	resolve := func(_ *http.Request, target string) (string, error) {
 		if strings.HasPrefix(target, "https://arxiv.org/") {
 			return "https://arxiv-org.proxy.example" + strings.TrimPrefix(target, "https://arxiv.org"), nil
 		}
