@@ -220,10 +220,12 @@ func TestCookiesStayOnServer(t *testing.T) {
 	}
 
 	rec = f.do(t, http.MethodGet, f.proxied(t, "/echo"), true, map[string]string{
-		"Cookie":          "other=1",
-		"X-Forwarded-For": "203.0.113.9",
-		"Referer":         f.proxied(t, "/from-page").String(),
-		"Origin":          "https://evil.example",
+		"Cookie":              "other=1",
+		"X-Forwarded-For":     "203.0.113.9",
+		"Referer":             f.proxied(t, "/from-page").String(),
+		"Origin":              "https://evil.example",
+		"Authorization":       "Bearer publisher-token",
+		"Proxy-Authorization": "Basic secret",
 	})
 	if rec.Code != http.StatusOK {
 		t.Fatalf("echo status %d", rec.Code)
@@ -234,6 +236,12 @@ func TestCookiesStayOnServer(t *testing.T) {
 	}
 	if strings.Contains(r.Header.Get("Cookie"), f.sess.ID) {
 		t.Error("session id leaked to publisher")
+	}
+	if v := r.Header.Get("Authorization"); v != "Bearer publisher-token" {
+		t.Errorf("Authorization = %q, want the publisher's token forwarded", v)
+	}
+	if v := r.Header.Get("Proxy-Authorization"); v != "" {
+		t.Errorf("Proxy-Authorization leaked: %q", v)
 	}
 	if v := r.Header.Get("X-Forwarded-For"); v != "" {
 		t.Errorf("X-Forwarded-For leaked: %q", v)
