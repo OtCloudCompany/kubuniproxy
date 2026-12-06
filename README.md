@@ -20,7 +20,15 @@ make test    # go test -race ./...
 make lint    # golangci-lint run
 make build   # static binary in bin/kubuniproxy
 ./bin/kubuniproxy version
-./bin/kubuniproxy serve -listen 127.0.0.1:8080
+```
+
+To try it locally with the development config (plain HTTP on localhost):
+
+```sh
+go run ./cmd/kubuniproxy migrate -config deploy/config.dev.yaml
+go run ./cmd/kubuniproxy user add -config deploy/config.dev.yaml -role super_admin admin
+go run ./cmd/kubuniproxy serve -config deploy/config.dev.yaml
+# open http://localhost:8080/login
 ```
 
 ## Configuration
@@ -33,6 +41,8 @@ KubuniProxy reads a YAML file, by default `/etc/kubuniproxy/config.yaml`
 kubuniproxy check-config -config config.yaml   # validate, listing every problem
 kubuniproxy migrate -config config.yaml         # create or upgrade the database
 kubuniproxy migrate -config config.yaml status  # show applied migrations
+kubuniproxy user -config config.yaml add -role super_admin admin  # first admin
+kubuniproxy user -config config.yaml list
 ```
 
 ## Repository layout
@@ -46,6 +56,8 @@ kubuniproxy migrate -config config.yaml status  # show applied migrations
 | `internal/rewrite/` | HTML, CSS, JavaScript and header rewriting |
 | `internal/config/` | YAML config, EZproxy stanza parser, validation |
 | `internal/abuse/` | Rate limits, download thresholds, anomaly detection |
+| `internal/portal/` | User-facing pages: login, logout, e-resource menu |
+| `internal/store/` | SQLite database, migrations and stores |
 | `internal/admin/` | Admin portal handlers and templates |
 | `internal/stats/` | Access logs, aggregation, export |
 | `internal/tls/` | Certificate loading and ACME |

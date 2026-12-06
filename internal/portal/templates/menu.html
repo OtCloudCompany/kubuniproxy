@@ -1,0 +1,9 @@
+{{define "content"}}
+<h2>E-resources</h2>
+{{if .Resources}}
+<ul class="resources">
+{{range .Resources}}<li><a href="/login?url={{.URL}}">{{.Name}}</a></li>
+{{end}}
+</ul>
+{{else}}<p>No e-resources are configured yet.</p>{{end}}
+{{end}}

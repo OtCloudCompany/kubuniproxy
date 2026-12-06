@@ -1,0 +1,30 @@
+# Local development config: plain HTTP on localhost, database in the
+# current directory. Not for servers.
+#   kubuniproxy migrate -config deploy/config.dev.yaml
+#   kubuniproxy user add -config deploy/config.dev.yaml -role super_admin admin
+#   kubuniproxy serve -config deploy/config.dev.yaml
+# Then open http://localhost:8080/login
+
+proxy:
+  host: localhost
+
+listen:
+  http: "127.0.0.1:8080"
+  https: ""
+
+database:
+  path: kubuniproxy-dev.db
+
+log:
+  level: debug
+
+branding:
+  institution_name: KubuniProxy (development)
+
+resources:
+  - name: arXiv
+    url: https://arxiv.org/
+    domains: [arxiv.org]
+  - name: KaruSpace
+    url: https://karuspace.karu.ac.ke/
+    hosts: [karuspace.karu.ac.ke]

@@ -1,0 +1,34 @@
+{{define "layout"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>{{.Title}} · {{.Institution}}</title>
+<style>
+  :root { color-scheme: light dark; --accent: #1f5f8b; }
+  body { font-family: system-ui, sans-serif; margin: 0; line-height: 1.5; }
+  header { background: var(--accent); color: #fff; padding: .75rem 1rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  header h1 { font-size: 1.1rem; margin: 0; }
+  header form { margin: 0; }
+  main { max-width: 32rem; margin: 2rem auto; padding: 0 1rem; }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input[type=text], input[type=password] { width: 100%; box-sizing: border-box; padding: .6rem; font-size: 1rem; margin-top: .25rem; }
+  button { margin-top: 1.25rem; padding: .6rem 1.2rem; font-size: 1rem; background: var(--accent); color: #fff; border: 0; border-radius: 4px; cursor: pointer; }
+  header button { margin: 0; background: transparent; border: 1px solid #fff; padding: .3rem .8rem; font-size: .9rem; }
+  .error { background: #fde8e8; color: #8a1c1c; padding: .75rem; border-radius: 4px; }
+  .note { color: #555; font-size: .9rem; word-break: break-all; }
+  ul.resources { list-style: none; padding: 0; }
+  ul.resources li { border-bottom: 1px solid #ccc; padding: .75rem 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>{{.Institution}}</h1>
+  {{if .User}}<form method="post" action="/logout"><input type="hidden" name="csrf" value="{{.CSRF}}"><button type="submit">Log out {{.User.Username}}</button></form>{{end}}
+</header>
+<main>
+{{template "content" .}}
+</main>
+</body>
+</html>{{end}}
