@@ -18,8 +18,9 @@ audit log and usage statistics.
   by `kubuniproxy migrate` and checked at `serve` start-up.
 - Put all database access behind store interfaces, so a PostgreSQL
   implementation can be added without touching handlers.
-- Resources carry a `source` column (`harvested` or `custom`) from the first
-  migration, so harvested EZproxy stanzas and user-added stanzas share one model.
+- Resources carry a `source` column (`config`, `harvested` or `custom`) from
+  the first migration, so resources from the config file, harvested EZproxy
+  stanzas and user-added stanzas share one model.
 
 ## Options considered
 
