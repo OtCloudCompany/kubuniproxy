@@ -14,3 +14,4 @@ a decision, write a new ADR that supersedes the old one and mark the old one
 | [0005](0005-hostname-mapping.md) | Hostname mapping scheme | Accepted |
 | [0006](0006-native-systemd-deploy.md) | Native systemd deploy, no Docker for now | Accepted |
 | [0007](0007-wildcard-tls-acme-dns.md) | Wildcard TLS through acme-dns | Proposed |
+| [0008](0008-sessions-and-login-protection.md) | Sessions, CSRF and login protection | Accepted |

@@ -24,6 +24,8 @@ linters:
       - path: _test\.go
         linters:
           - gosec
+          - bodyclose
+          - noctx
 
 formatters:
   enable:

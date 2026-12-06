@@ -19,15 +19,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"log/slog"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
-	"time"
 
 	"github.com/OtCloudCompany/kubuniproxy/internal/config"
-	"github.com/OtCloudCompany/kubuniproxy/internal/store"
 	"github.com/OtCloudCompany/kubuniproxy/internal/version"
 )
 
@@ -45,91 +41,54 @@ Run "kubuniproxy <command> -h" for help on a command.
 
 // Exit codes.
 const (
-	exitOK             = 0
-	exitError          = 1
-	exitUsage          = 2
-	exitNotImplemented = 3
+	exitOK    = 0
+	exitError = 1
+	exitUsage = 2
 )
+
+// streams are the command's standard input and outputs.
+type streams struct {
+	in       io.Reader
+	out, err io.Writer
+	// readPassword reads a password without echo when in is a terminal.
+	// It is nil in tests, where passwords are read from in as lines.
+	readPassword func(prompt string) (string, error)
+}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	code := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	code := run(ctx, os.Args[1:], terminalStreams())
 	stop()
 	os.Exit(code)
 }
 
 // run dispatches to a subcommand and returns the process exit code.
-func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args []string, io streams) int {
 	if len(args) == 0 {
-		fmt.Fprint(stderr, usage)
+		fmt.Fprint(io.err, usage)
 		return exitUsage
 	}
 
 	cmd, rest := args[0], args[1:]
 	switch cmd {
 	case "serve":
-		return runServe(ctx, rest, stderr)
+		return runServe(ctx, rest, io)
 	case "version", "-version", "--version":
-		fmt.Fprintln(stdout, version.String())
+		fmt.Fprintln(io.out, version.String())
 		return exitOK
 	case "check-config":
-		return runCheckConfig(rest, stdout, stderr)
+		return runCheckConfig(rest, io.out, io.err)
 	case "migrate":
-		return runMigrate(ctx, rest, stdout, stderr)
+		return runMigrate(ctx, rest, io.out, io.err)
 	case "user":
-		fmt.Fprintf(stderr, "kubuniproxy %s: not implemented yet\n", cmd)
-		return exitNotImplemented
+		return runUser(ctx, rest, io)
 	case "help", "-h", "-help", "--help":
-		fmt.Fprint(stdout, usage)
+		fmt.Fprint(io.out, usage)
 		return exitOK
 	default:
-		fmt.Fprintf(stderr, "kubuniproxy: unknown command %q\n\n%s", cmd, usage)
+		fmt.Fprintf(io.err, "kubuniproxy: unknown command %q\n\n%s", cmd, usage)
 		return exitUsage
 	}
-}
-
-func runServe(ctx context.Context, args []string, stderr io.Writer) int {
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	listen := fs.String("listen", "127.0.0.1:8080", "address to listen on")
-	if err := fs.Parse(args); err != nil {
-		if errors.Is(err, flag.ErrHelp) {
-			return exitOK
-		}
-		return exitUsage
-	}
-
-	logger := slog.New(slog.NewJSONHandler(stderr, nil))
-
-	srv := &http.Server{
-		Addr:              *listen,
-		Handler:           newMux(),
-		ReadHeaderTimeout: 10 * time.Second,
-		IdleTimeout:       120 * time.Second,
-		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelWarn),
-	}
-
-	errc := make(chan error, 1)
-	go func() {
-		logger.Info("starting server", "addr", *listen, "version", version.Version)
-		errc <- srv.ListenAndServe()
-	}()
-
-	select {
-	case err := <-errc:
-		logger.Error("server stopped", "err", err)
-		return exitError
-	case <-ctx.Done():
-	}
-
-	logger.Info("shutting down")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
-	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		logger.Error("shutdown failed", "err", err)
-		return exitError
-	}
-	return exitOK
 }
 
 // configFlag registers the -config flag. Its default is $KUBUNIPROXY_CONFIG,
@@ -152,93 +111,4 @@ func parseFlags(fs *flag.FlagSet, args []string) (int, bool) {
 		return exitUsage, true
 	}
 	return 0, false
-}
-
-func runCheckConfig(args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("check-config", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	path := configFlag(fs)
-	if code, stop := parseFlags(fs, args); stop {
-		return code
-	}
-	cfg, err := config.Load(*path)
-	if err != nil {
-		fmt.Fprintln(stderr, err)
-		return exitError
-	}
-	fmt.Fprintf(stdout, "%s: OK (proxy host %s, %d resources)\n", *path, cfg.Proxy.Host, len(cfg.Resources))
-	return exitOK
-}
-
-func runMigrate(ctx context.Context, args []string, stdout, stderr io.Writer) int {
-	fs := flag.NewFlagSet("migrate", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	fs.Usage = func() {
-		fmt.Fprint(fs.Output(), "Usage: kubuniproxy migrate [-config path] [up|status|down]\n\n"+
-			"  up      apply pending migrations (default)\n"+
-			"  status  list migrations and whether they are applied\n"+
-			"  down    roll back the most recent migration\n\n")
-		fs.PrintDefaults()
-	}
-	path := configFlag(fs)
-	if code, stop := parseFlags(fs, args); stop {
-		return code
-	}
-	action := "up"
-	switch fs.NArg() {
-	case 0:
-	case 1:
-		action = fs.Arg(0)
-	default:
-		fs.Usage()
-		return exitUsage
-	}
-	if action != "up" && action != "status" && action != "down" {
-		fmt.Fprintf(stderr, "kubuniproxy migrate: unknown action %q\n", action)
-		return exitUsage
-	}
-
-	cfg, err := config.Load(*path)
-	if err != nil {
-		fmt.Fprintln(stderr, err)
-		return exitError
-	}
-	db, err := store.Open(ctx, cfg.Database.Path)
-	if err != nil {
-		fmt.Fprintln(stderr, err)
-		return exitError
-	}
-	defer db.Close()
-
-	switch action {
-	case "status":
-		err = db.MigrationStatus(ctx, stdout)
-	case "down":
-		err = db.MigrateDown(ctx)
-		if err == nil {
-			fmt.Fprintln(stdout, "rolled back one migration")
-		}
-	default:
-		var n int
-		n, err = db.Migrate(ctx)
-		if err == nil {
-			fmt.Fprintf(stdout, "applied %d migration(s)\n", n)
-		}
-	}
-	if err != nil {
-		fmt.Fprintln(stderr, err)
-		return exitError
-	}
-	return exitOK
-}
-
-// newMux returns the HTTP handler for the server. In Phase 0 it only serves a
-// health check; login, admin and proxy routes are added in later steps.
-func newMux() *http.ServeMux {
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = io.WriteString(w, "ok\n")
-	})
-	return mux
 }
