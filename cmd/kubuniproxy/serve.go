@@ -218,6 +218,11 @@ func newRootHandler(proxyHost string, portalHandler, engine http.Handler) http.H
 func redirectToHTTPS(proxyHost, httpsAddr string) http.Handler {
 	_, port, _ := net.SplitHostPort(httpsAddr)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/healthz" && r.Method == http.MethodGet {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+			_, _ = io.WriteString(w, "ok\n") // liveness checks on the plain-HTTP port
+			return
+		}
 		host := strings.ToLower(r.Host)
 		if h, _, err := net.SplitHostPort(host); err == nil {
 			host = h

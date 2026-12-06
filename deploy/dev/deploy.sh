@@ -37,7 +37,8 @@ sudo install -d -m 0750 -o root -g kubuniproxy "$CONF_DIR"
 sudo install -d -m 0750 -o kubuniproxy -g kubuniproxy /var/lib/kubuniproxy
 sudo install -m 0755 bin/kubuniproxy "$BIN_DIR/kubuniproxy.new"
 sudo mv -f "$BIN_DIR/kubuniproxy.new" "$BIN_DIR/kubuniproxy"
-if [ ! -f "$CONF" ]; then
+# /etc/kubuniproxy is not readable by the deploying user, so test with sudo.
+if ! sudo test -f "$CONF"; then
 	sudo install -m 0640 -o root -g kubuniproxy deploy/dev/config.yaml "$CONF"
 	echo "Installed $CONF (first deploy). Later edits happen there, not in git."
 fi
@@ -47,14 +48,19 @@ if ! sudo cmp -s deploy/dev/kubuniproxy.service "$UNIT"; then
 fi
 
 step "Checking config and migrating the database"
-sudo -u kubuniproxy "$BIN_DIR/kubuniproxy" check-config -config "$CONF"
+CHECK=$(sudo -u kubuniproxy "$BIN_DIR/kubuniproxy" check-config -config "$CONF")
+echo "$CHECK"
+PROXY_HOST=$(printf '%s\n' "$CHECK" | sed -n 's/.*(proxy host \([^,]*\),.*/\1/p')
 sudo -u kubuniproxy "$BIN_DIR/kubuniproxy" migrate -config "$CONF" up
 
 step "Restarting"
 sudo systemctl enable --quiet kubuniproxy
 sudo systemctl restart kubuniproxy
 for _ in $(seq 1 20); do
-	if curl -fsS http://127.0.0.1/healthz >/dev/null 2>&1; then
+	# With HTTPS on, port 80 only redirects, so try HTTPS on the proxy host
+	# first (certificate not checked: this is a liveness check), then HTTP.
+	if curl -fsSk --resolve "$PROXY_HOST:443:127.0.0.1" "https://$PROXY_HOST/healthz" >/dev/null 2>&1 ||
+		curl -fsS http://127.0.0.1/healthz >/dev/null 2>&1; then
 		echo "kubuniproxy is up: $(systemctl show -p ActiveState --value kubuniproxy)"
 		exit 0
 	fi
