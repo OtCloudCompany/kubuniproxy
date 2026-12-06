@@ -1,0 +1,53 @@
+# KubuniProxy configuration for the dev/test server
+# (kubuniproxy.otcloud.co.ke). deploy.sh installs it to
+# /etc/kubuniproxy/config.yaml the first time only; edit it there after that.
+
+proxy:
+  # Publisher hosts are served as labels under this name, so DNS needs an
+  # A record for it and a wildcard *.kubuniproxy.otcloud.co.ke record.
+  host: kubuniproxy.otcloud.co.ke
+
+listen:
+  # Plain HTTP until the wildcard certificate is in place (ADR 0007). Then
+  # set https: ":443" and the tls paths below; port 80 will redirect.
+  http: ":80"
+  https: ""
+
+tls:
+  cert_file: ""
+  key_file: ""
+
+database:
+  path: /var/lib/kubuniproxy/kubuniproxy.db
+
+session:
+  idle_timeout: 2h
+  absolute_timeout: 12h
+
+log:
+  level: info
+
+branding:
+  institution_name: KubuniProxy test server
+
+# The Phase 0 open-access test set.
+resources:
+  - name: arXiv
+    url: https://arxiv.org/
+    domains: [arxiv.org]
+
+  - name: PLOS ONE
+    url: https://journals.plos.org/plosone/
+    domains: [plos.org]
+
+  - name: DOAJ
+    url: https://doaj.org/
+    domains: [doaj.org]
+
+  - name: AJOL
+    url: https://www.ajol.info/
+    domains: [ajol.info]
+
+  - name: KaruSpace
+    url: https://karuspace.karu.ac.ke/
+    hosts: [karuspace.karu.ac.ke]
