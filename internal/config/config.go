@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -30,7 +31,11 @@ type Config struct {
 	Session   SessionConfig  `yaml:"session"`
 	Log       LogConfig      `yaml:"log"`
 	Resources []Resource     `yaml:"resources"`
-	Branding  BrandingConfig `yaml:"branding"`
+	// ResourceFiles are YAML files that each hold a list of resources, added
+	// to Resources. Relative paths are relative to the config file. The
+	// repository keeps the shared publisher list in deploy/resources.yaml.
+	ResourceFiles []string       `yaml:"resource_files"`
+	Branding      BrandingConfig `yaml:"branding"`
 }
 
 // ProxyConfig names the proxy host.
@@ -102,7 +107,7 @@ func Load(path string) (*Config, error) {
 		return nil, err
 	}
 	defer f.Close()
-	cfg, err := Parse(f)
+	cfg, err := parse(f, filepath.Dir(path))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
 	}
@@ -111,7 +116,9 @@ func Load(path string) (*Config, error) {
 
 // Parse reads a YAML config, fills in defaults and validates it. Unknown
 // keys are errors, so typos are caught.
-func Parse(r io.Reader) (*Config, error) {
+func Parse(r io.Reader) (*Config, error) { return parse(r, ".") }
+
+func parse(r io.Reader, baseDir string) (*Config, error) {
 	data, err := io.ReadAll(r)
 	if err != nil {
 		return nil, err
@@ -121,6 +128,16 @@ func Parse(r io.Reader) (*Config, error) {
 	dec.KnownFields(true)
 	if err := dec.Decode(&cfg); err != nil && !errors.Is(err, io.EOF) {
 		return nil, fmt.Errorf("parse: %w", err)
+	}
+	for _, rf := range cfg.ResourceFiles {
+		if !filepath.IsAbs(rf) {
+			rf = filepath.Join(baseDir, rf)
+		}
+		more, err := loadResources(rf)
+		if err != nil {
+			return nil, err
+		}
+		cfg.Resources = append(cfg.Resources, more...)
 	}
 	cfg.normalise()
 	if err := cfg.Validate(); err != nil {
@@ -288,4 +305,19 @@ func validHostname(h string) bool {
 		}
 	}
 	return true
+}
+
+// loadResources reads a YAML list of resources.
+func loadResources(path string) ([]Resource, error) {
+	data, err := os.ReadFile(path) //nolint:gosec // the path comes from the operator's config
+	if err != nil {
+		return nil, fmt.Errorf("resource_files: %w", err)
+	}
+	var rs []Resource
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&rs); err != nil && !errors.Is(err, io.EOF) {
+		return nil, fmt.Errorf("resource_files: %s: %w", path, err)
+	}
+	return rs, nil
 }

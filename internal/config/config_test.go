@@ -144,3 +144,45 @@ func TestParseEmptyFileFailsValidation(t *testing.T) {
 		t.Fatalf("err = %v, want proxy.host required", err)
 	}
 }
+
+func TestResourceFiles(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) string {
+		p := filepath.Join(dir, name)
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	write("pubs.yaml", "- name: arXiv\n  url: https://arxiv.org/\n  domains: [ArXiv.org]\n")
+	cfgPath := write("config.yaml", "proxy:\n  host: proxy.example.ac.ke\nlisten:\n  https: \"\"\n"+
+		"resources:\n  - name: Local\n    url: https://local.example/\n    hosts: [local.example]\n"+
+		"resource_files: [pubs.yaml]\n")
+	cfg, err := Load(cfgPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Resources) != 2 || cfg.Resources[1].Name != "arXiv" || cfg.Resources[1].Domains[0] != "arxiv.org" {
+		t.Fatalf("resources = %+v", cfg.Resources)
+	}
+
+	// A duplicate name across files is an error, as is a missing file or an unknown key.
+	write("dup.yaml", "- name: local\n  url: https://x.example/\n  hosts: [x.example]\n")
+	write("bad.yaml", "- name: X\n  url: https://x.example/\n  hostz: [x.example]\n")
+	for _, rf := range []string{"dup.yaml", "missing.yaml", "bad.yaml"} {
+		p := write("c-"+rf, "proxy:\n  host: proxy.example.ac.ke\nlisten:\n  https: \"\"\n"+
+			"resources:\n  - name: Local\n    url: https://local.example/\n    hosts: [local.example]\n"+
+			"resource_files: ["+rf+"]\n")
+		if _, err := Load(p); err == nil {
+			t.Errorf("%s: want an error", rf)
+		}
+	}
+}
+
+func TestRepoConfigs(t *testing.T) {
+	for _, p := range []string{"../../deploy/config.dev.yaml", "../../deploy/config.example.yaml"} {
+		if _, err := Load(p); err != nil {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+}

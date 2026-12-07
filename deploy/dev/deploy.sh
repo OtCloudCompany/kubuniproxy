@@ -20,8 +20,13 @@ step() { printf '\n==> %s\n' "$*"; }
 
 command -v go >/dev/null || { echo "Go is not installed. Run: sudo snap install go --classic" >&2; exit 1; }
 
-step "Updating source in $SRC"
-git pull --ff-only
+# Pull first, then run the freshly pulled copy of this script, so a change
+# to deploy.sh takes effect in the same deploy.
+if [ -z "${KPX_REEXEC:-}" ]; then
+	step "Updating source in $SRC"
+	git pull --ff-only
+	KPX_REEXEC=1 exec "$SRC/deploy/dev/deploy.sh" "$@"
+fi
 git log --oneline -1
 
 step "Building"
@@ -42,6 +47,9 @@ if ! sudo test -f "$CONF"; then
 	sudo install -m 0640 -o root -g kubuniproxy deploy/dev/config.yaml "$CONF"
 	echo "Installed $CONF (first deploy). Later edits happen there, not in git."
 fi
+# The publisher list comes from git and is replaced on every deploy;
+# config.yaml (host, TLS, listen addresses) is never touched after the first.
+sudo install -m 0640 -o root -g kubuniproxy deploy/resources.yaml "$CONF_DIR/resources.yaml"
 if ! sudo cmp -s deploy/dev/kubuniproxy.service "$UNIT"; then
 	sudo install -m 0644 deploy/dev/kubuniproxy.service "$UNIT"
 	sudo systemctl daemon-reload
