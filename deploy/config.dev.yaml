@@ -23,10 +23,5 @@ log:
 branding:
   institution_name: KubuniProxy (development)
 
-resources:
-  - name: arXiv
-    url: https://arxiv.org/
-    domains: [arxiv.org]
-  - name: KaruSpace
-    url: https://karuspace.karu.ac.ke/
-    hosts: [karuspace.karu.ac.ke]
+# The shared publisher list (same as the test server), from deploy/resources.yaml.
+resource_files: [resources.yaml]

@@ -10,7 +10,8 @@ and .deb packaging are Phase 2.
 | --- | --- |
 | Source checkout | `~/kubuniproxy` (the deploying user) |
 | Binary | `/opt/kubuniproxy/kubuniproxy` |
-| Config | `/etc/kubuniproxy/config.yaml` (from `deploy/dev/config.yaml` on first deploy) |
+| Config | `/etc/kubuniproxy/config.yaml` (from `deploy/dev/config.yaml` on first deploy, then edited on the server) |
+| Publisher list | `/etc/kubuniproxy/resources.yaml`, replaced from `deploy/resources.yaml` on every deploy |
 | Database | `/var/lib/kubuniproxy/kubuniproxy.db` |
 | Service | `kubuniproxy.service` (`deploy/dev/kubuniproxy.service`), user `kubuniproxy` |
 | Logs | `journalctl -u kubuniproxy` |
@@ -27,7 +28,7 @@ TLS is set up) must be open.
 
 Then create an admin account (it asks for the password):
 
-    sudo -u kubuniproxy /opt/kubuniproxy/kubuniproxy user -config /etc/kubuniproxy/config.yaml add -role admin <name>
+    sudo -u kubuniproxy /opt/kubuniproxy/kubuniproxy user -config /etc/kubuniproxy/config.yaml add -role super_admin <name>
 
 ### Every later deploy
 
@@ -35,7 +36,7 @@ After a pull request is merged:
 
     ~/kubuniproxy/deploy/dev/deploy.sh
 
-It pulls, builds, installs the binary and unit, checks the config, applies
+It pulls, builds, installs the binary, unit and publisher list, checks the config, applies
 migrations, restarts the service and waits for `/healthz`.
 
 ### HTTPS

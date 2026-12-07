@@ -1,0 +1,50 @@
+# Shared publisher list for development and the dev/test server. Configs
+# load it with `resource_files: [resources.yaml]`; deploy.sh installs it to
+# /etc/kubuniproxy/resources.yaml on every deploy, so edit it here, in git.
+# (Harvested and custom stanzas move to the database in a later phase.)
+
+# Phase 0 open-access test set.
+- name: arXiv
+  url: https://arxiv.org/
+  domains: [arxiv.org]
+
+- name: PLOS ONE
+  url: https://journals.plos.org/plosone/
+  domains: [plos.org]
+
+- name: DOAJ
+  url: https://doaj.org/
+  domains: [doaj.org]
+
+- name: AJOL
+  url: https://www.ajol.info/
+  domains: [ajol.info]
+
+- name: KaruSpace
+  url: https://karuspace.karu.ac.ke/
+  hosts: [karuspace.karu.ac.ke]
+
+# Larger publishers, for testing script-heavy sites.
+- name: ScienceDirect
+  url: https://www.sciencedirect.com/
+  domains: [sciencedirect.com, sciencedirectassets.com, els-cdn.com, elsevier.com]
+
+- name: JSTOR
+  url: https://www.jstor.org/
+  domains: [jstor.org]
+
+- name: Emerald Insight
+  url: https://www.emerald.com/insight/
+  domains: [emerald.com]
+
+- name: Taylor & Francis Online
+  url: https://www.tandfonline.com/
+  domains: [tandfonline.com]
+
+- name: Wiley Online Library
+  url: https://onlinelibrary.wiley.com/
+  domains: [wiley.com]
+
+- name: SpringerLink
+  url: https://link.springer.com/
+  domains: [springer.com, springernature.com]
